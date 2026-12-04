@@ -1,0 +1,9 @@
+# Same library versions the model was trained and saved with (Python 3.14)
+streamlit>=1.50
+scikit-learn==1.9.0
+numpy>=2.0
+pandas>=2.2
+plotly>=6.0
+pyarrow>=15
+joblib>=1.4
+shap>=0.46
