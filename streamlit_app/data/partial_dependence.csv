@@ -1,0 +1,70 @@
+feature,value,value_num,avg_pred_prob
+smoking_status,Current smoker - every day,,0.1363233053707053
+smoking_status,Current smoker - some days,,0.13534673688046553
+smoking_status,Former smoker,,0.14714259553550313
+smoking_status,Never smoker,,0.14810786706685003
+smoking_status,Unknown,,0.14820070773000693
+smokeless_tobacco_use,Every day,,0.15559223821108306
+smokeless_tobacco_use,Not at all,,0.1457377385985061
+smokeless_tobacco_use,Some days,,0.14572175928221842
+smokeless_tobacco_use,Unknown,,0.14656931307904855
+e_cigarette_use,Every day,,0.14743365986299692
+e_cigarette_use,Never used,,0.1460206674207145
+e_cigarette_use,Some days,,0.145812507889148
+e_cigarette_use,Unknown,,0.14585495079542016
+e_cigarette_use,"Used in the past, not currently",,0.1457098644790906
+pack_years,0,0.0,0.14404973239941601
+pack_years,1,1.0,0.1436547842060461
+pack_years,2,2.0,0.1432852552935372
+pack_years,5,5.0,0.14392484201715638
+pack_years,10,10.0,0.14415381080772408
+pack_years,15,15.0,0.14796988353716625
+pack_years,20,20.0,0.1491476961973175
+pack_years,25,25.0,0.15233101406872493
+pack_years,30,30.0,0.16363108789668787
+pack_years,40,40.0,0.16335821049191884
+pack_years,50,50.0,0.1647844615644695
+pack_years,60,60.0,0.17142498075420956
+pack_years,80,80.0,0.1772003030543927
+alcohol_use_past_30_days,No,,0.15180138980562216
+alcohol_use_past_30_days,Unknown,,0.13805621523306746
+alcohol_use_past_30_days,Yes,,0.13812078785264328
+alcohol_days_per_month,0,0.0,0.15444870544714495
+alcohol_days_per_month,1,1.0,0.15426267450495487
+alcohol_days_per_month,2,2.0,0.14418763213777833
+alcohol_days_per_month,3,3.0,0.14434063078930218
+alcohol_days_per_month,4,4.0,0.1323413371574941
+alcohol_days_per_month,5,5.0,0.12778478372998767
+alcohol_days_per_month,8,8.0,0.11959849433599182
+alcohol_days_per_month,10,10.0,0.11908822650943134
+alcohol_days_per_month,12,12.0,0.11794032025633178
+alcohol_days_per_month,15,15.0,0.11089836588777044
+alcohol_days_per_month,20,20.0,0.10540463791803731
+alcohol_days_per_month,25,25.0,0.10043018014834681
+alcohol_days_per_month,30,30.0,0.09606711696586041
+alcohol_drinks_per_week,0,0.0,0.1476907675826783
+alcohol_drinks_per_week,0.25,0.25,0.1476907675826783
+alcohol_drinks_per_week,0.5,0.5,0.14693789320611955
+alcohol_drinks_per_week,1,1.0,0.14324299635958662
+alcohol_drinks_per_week,2,2.0,0.1404504505370161
+alcohol_drinks_per_week,3,3.0,0.13662879449531634
+alcohol_drinks_per_week,5,5.0,0.1339583594515429
+alcohol_drinks_per_week,7,7.0,0.13090699332283462
+alcohol_drinks_per_week,10,10.0,0.1303483126340924
+alcohol_drinks_per_week,14,14.0,0.13458800724043948
+alcohol_drinks_per_week,21,21.0,0.13608657719509257
+alcohol_drinks_per_week,28,28.0,0.1367496204456278
+binge_drinking_occasions,0,0.0,0.145948918616226
+binge_drinking_occasions,1,1.0,0.14548058528671187
+binge_drinking_occasions,2,2.0,0.1448989405684656
+binge_drinking_occasions,3,3.0,0.1449408039893674
+binge_drinking_occasions,4,4.0,0.1454438951726153
+binge_drinking_occasions,5,5.0,0.1457171172754236
+binge_drinking_occasions,6,6.0,0.15079967279053322
+binge_drinking_occasions,8,8.0,0.15055418584270192
+binge_drinking_occasions,10,10.0,0.15027282015307084
+binge_drinking_occasions,15,15.0,0.149666716301417
+binge_drinking_occasions,20,20.0,0.1483953760051395
+heavy_alcohol_use,No,,0.1466923668408423
+heavy_alcohol_use,Unknown,,0.14046841374637464
+heavy_alcohol_use,Yes,,0.14046841374637464

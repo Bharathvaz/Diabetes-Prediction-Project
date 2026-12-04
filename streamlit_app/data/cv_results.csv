@@ -1,0 +1,5 @@
+Model,CV accuracy (mean),CV accuracy (std),CV F1 (mean),CV F1 (std)
+HistGradientBoosting,0.8584,0.0006,0.1749,0.0043
+Random Forest,0.8578,0.0005,0.1182,0.005
+Logistic Regression,0.8565,0.0008,0.1819,0.0046
+Decision Tree,0.8551,0.0004,0.1365,0.0223
