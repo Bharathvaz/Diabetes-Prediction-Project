@@ -1,0 +1,8 @@
+feature,feature_label,importance_mean,importance_std,n_repeats,n_evaluation_rows,baseline_auc,scoring,evaluation_set,random_seed
+routine_checkup,Routine checkup,0.0229150266904,0.000724801820318,5,91318,0.816904647426,ROC-AUC,Full held-out test set,42
+gender,Gender,0.00678183780781,0.000367400149139,5,91318,0.816904647426,ROC-AUC,Full held-out test set,42
+race_ethnicity,Race / ethnicity,0.00670846802696,0.000263561681053,5,91318,0.816904647426,ROC-AUC,Full held-out test set,42
+stroke_history,Stroke history,0.00158452830522,4.80147605245e-05,5,91318,0.816904647426,ROC-AUC,Full held-out test set,42
+employment_status,Employment status,0.00133525321956,5.66565959728e-05,5,91318,0.816904647426,ROC-AUC,Full held-out test set,42
+marital_status,Marital status,0.000397122480451,4.40497502673e-05,5,91318,0.816904647426,ROC-AUC,Full held-out test set,42
+poor_health_days,Poor-health days,0.000262396500385,8.72196008715e-05,5,91318,0.816904647426,ROC-AUC,Full held-out test set,42
