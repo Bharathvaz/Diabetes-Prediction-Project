@@ -164,17 +164,12 @@ def pct(x, d=1):
 
 # ---------------------------------------------------------------- sidebar
 with st.sidebar:
-    st.markdown("### 🩺 Diabetes risk & lifestyle")
-    st.caption("DATA 230 · Group 5 · Streamlit dashboard\n\nBRFSS 2024 · tuned HistGradientBoosting model")
+    st.markdown("### Controls")
+    threshold = st.slider("Decision threshold", 0.05, 0.80, THR_F1, 0.01,
+                          help=f"Flag as diabetes when the predicted probability is at least this value. "
+                               f"{THR_F1} = best F1 (default), {THR_ACC} = best accuracy.")
     st.divider()
-    st.markdown("**Decision threshold**")
-    threshold = st.slider("Flag a person as *diabetes* when predicted probability ≥", 0.05, 0.80,
-                          THR_F1, 0.01, label_visibility="collapsed")
-    st.caption(f"Predict *diabetes* when the probability is at least **{threshold:.2f}**. "
-               f"**{THR_F1}** gives the best F1 on validation (recommended for screening). "
-               f"**{THR_ACC}** gives the best accuracy but misses most diabetics.")
-    st.divider()
-    st.markdown("**Filter the test population**")
+    st.markdown("**Filters**")
     f_gender = st.multiselect("Gender", sorted(df_all["gender"].unique()), placeholder="All")
     f_age = st.multiselect("Age group", AGE_LABELS, placeholder="All")
     f_health = st.multiselect("General health", ["Excellent", "Very good", "Good", "Fair", "Poor"],
@@ -188,9 +183,7 @@ if f_age:
 if f_health:
     df = df[df["general_health"].isin(f_health)]
 with st.sidebar:
-    st.caption(f"Showing **{len(df):,}** of {len(df_all):,} test-set respondents.")
-    st.divider()
-    st.caption("All charts use the **held-out test set** (20% of 456,587 respondents, never seen in training).")
+    st.caption(f"{len(df):,} of {len(df_all):,} test-set respondents")
 
 if len(df) < 200 or df["target"].nunique() < 2:
     st.warning("The filters leave too few respondents (or only one class). Widen the filters in the sidebar.")
@@ -201,12 +194,8 @@ m = metrics(y, p, threshold)
 auc = roc_auc_score(y, p)
 
 # ---------------------------------------------------------------- header
-st.title("Smoking, tobacco & alcohol: what does the model say about diabetes risk?")
-st.markdown(
-    "We trained a machine-learning model on **CDC BRFSS 2024** survey data to predict whether a respondent "
-    "**has diabetes**. This dashboard looks at the model through **nine smoking, tobacco and alcohol "
-    "features**: how well it predicts, how the predictions differ across behaviours, and how much those "
-    "behaviours actually move the predicted risk.")
+st.title("Diabetes Risk & Lifestyle")
+st.caption("CDC BRFSS 2024 · held-out test set · HistGradientBoosting model")
 
 k = st.columns(5)
 k[0].metric("Test AUC", f"{auc:.3f}", help="Area under the ROC curve: how well the model ranks diabetics above non-diabetics (0.5 = random, 1 = perfect).")
@@ -220,7 +209,6 @@ tabs = st.tabs(["📊 Model performance", "🚬 Lifestyle & risk", "🔍 Explain
 
 # ================================================================= TAB 1: performance
 with tabs[0]:
-    st.subheader("How good is the model, and what does the threshold change?")
     c1, c2 = st.columns(2)
 
     # 1. Model comparison
@@ -236,13 +224,10 @@ with tabs[0]:
             textfont=dict(color=INK), customdata=comp[["Val accuracy", "Recall", "F1"]],
             hovertemplate="<b>%{y}</b><br>AUC %{x:.3f}<br>Accuracy %{customdata[0]:.3f}"
                           "<br>Recall %{customdata[1]:.3f}<br>F1 %{customdata[2]:.3f}<extra></extra>"))
-        style(fig, "1 · Six models compared (validation AUC)", legend=False, xtitle="Validation AUC (higher is better)")
+        style(fig, "Model comparison (validation AUC)", legend=False, xtitle="Validation AUC")
         fig.update_xaxes(range=[0.73, 0.83], showgrid=True, gridcolor=GRID, dtick=0.02)
         fig.update_yaxes(showgrid=True, gridcolor=GRID, griddash="dot")
         show(fig)
-        st.caption("Each dot is one model's AUC on the validation set; the axis is zoomed to 0.73–0.83 to show the "
-                   "gaps (dots, not bars, so no length is implied). HistGradientBoosting (orange diamond) ranks "
-                   "diabetics best, so it was tuned and kept as the final model.")
 
     # 2. ROC curve / precision-recall curve
     with c2:
@@ -262,15 +247,13 @@ with tabs[0]:
                                      name=f"Threshold {threshold:.2f}",
                                      hovertemplate="Threshold " + f"{threshold:.2f}" +
                                                    "<br>FPR %{x:.2f}<br>Recall %{y:.2f}<extra></extra>"))
-            style(fig, "2 · ROC curve on the test set", xtitle="False-positive rate (1 − specificity)",
+            style(fig, "ROC curve", xtitle="False-positive rate (1 − specificity)",
                   ytitle="True-positive rate (recall)")
             fig.update_layout(margin=dict(t=45), legend=dict(x=0.98, y=0.04, xanchor="right", yanchor="bottom",
                                                              orientation="v", bgcolor="rgba(255,255,255,0.85)"))
             fig.update_xaxes(range=[0, 1], showgrid=True, gridcolor=GRID)
             fig.update_yaxes(range=[0, 1.02])
             show(fig)
-            st.caption("Each point on the curve is one threshold. The orange diamond is the sidebar threshold: "
-                       "lowering it catches more diabetics but raises more false alarms.")
         else:
             prec, rec, _ = precision_recall_curve(y, p)
             ap = average_precision_score(y, p)
@@ -286,16 +269,13 @@ with tabs[0]:
                                      name=f"Threshold {threshold:.2f}",
                                      hovertemplate="Threshold " + f"{threshold:.2f}" +
                                                    "<br>Recall %{x:.2f}<br>Precision %{y:.2f}<extra></extra>"))
-            style(fig, "2 · Precision-recall curve on the test set", xtitle="Recall (share of diabetics caught)",
+            style(fig, "Precision–recall curve", xtitle="Recall (share of diabetics caught)",
                   ytitle="Precision (share of flags that are correct)")
             fig.update_layout(margin=dict(t=45), legend=dict(x=0.98, y=0.98, xanchor="right", yanchor="top",
                                                              orientation="v", bgcolor="rgba(255,255,255,0.85)"))
             fig.update_xaxes(range=[0, 1], showgrid=True, gridcolor=GRID)
             fig.update_yaxes(range=[0, 1.02])
             show(fig)
-            st.caption(f"Better than ROC for rare outcomes: it ignores the many easy 'no' cases. A random guess "
-                       f"gets only {y.mean():.0%} precision (the diabetes rate). Catching more diabetics (moving "
-                       f"right) costs precision; the orange diamond is the sidebar threshold.")
 
     c3, c4 = st.columns(2)
     # 3. Confusion matrix
@@ -308,11 +288,9 @@ with tabs[0]:
             y=["Actual: no diabetes / pre", "Actual: diabetes"], text=text, texttemplate="%{text}",
             textfont=dict(size=14), colorscale=SEQ_BLUE, zmin=0, zmax=1, showscale=False, xgap=2, ygap=2,
             hovertemplate="%{y}<br>%{x}<br>%{text}<extra></extra>"))
-        style(fig, f"3 · Confusion matrix at threshold {threshold:.2f}", legend=False)
+        style(fig, f"Confusion matrix (threshold {threshold:.2f})", legend=False)
         fig.update_yaxes(autorange="reversed", showgrid=False)
         show(fig)
-        st.caption(f"At {threshold:.2f} the model catches **{m['tp']:,}** diabetics, misses **{m['fn']:,}**, "
-                   f"and raises **{m['fp']:,}** false alarms.")
 
     # 4. Metrics vs threshold
     with c4:
@@ -329,13 +307,11 @@ with tabs[0]:
         fig.add_vline(x=threshold, line=dict(color=INK, width=1, dash="dot"))
         fig.add_annotation(x=threshold, y=1.0, text=f"current {threshold:.2f}", showarrow=False,
                            xanchor="left", xshift=4, font=dict(color=INK, size=11))
-        style(fig, "4 · Precision, recall, F1 and accuracy across thresholds", xtitle="Threshold",
+        style(fig, "Metrics by threshold", xtitle="Threshold",
               ytitle="Score", pct_y=True)
         fig.update_layout(hovermode="x unified")
         fig.update_yaxes(range=[0, 1.05])
         show(fig)
-        st.caption("Accuracy hardly moves above ~0.85 because 86% of people do not have diabetes. "
-                   "That is why we pick the threshold by F1 or recall, not accuracy.")
 
     c5, c6 = st.columns(2)
     # 5. Probability distribution
@@ -353,12 +329,10 @@ with tabs[0]:
                                      fillcolor="rgba(37,125,224,0.12)" if fill else None,
                                      hovertemplate="Probability ≈ %{x:.2f}<br>%{y:.1%} of group<extra>" + lab + "</extra>"))
         fig.add_vline(x=threshold, line=dict(color=INK, width=1, dash="dot"))
-        style(fig, "5 · Predicted probability by actual outcome", xtitle="Predicted probability of diabetes",
+        style(fig, "Predicted probability distribution", xtitle="Predicted probability of diabetes",
               ytitle="Share of group", pct_y=True)
         fig.update_xaxes(range=[0, 0.9])
         show(fig)
-        st.caption("Diabetics (orange, dashed) get higher scores on average, but the two groups overlap a lot. "
-                   "Survey answers alone cannot separate them cleanly.")
 
     # 6. Calibration
     with c6:
@@ -373,16 +347,13 @@ with tabs[0]:
                                  line=dict(color=BLUE, width=2), marker=dict(size=9, line=dict(color="white", width=2)),
                                  customdata=cal["n"],
                                  hovertemplate="Avg predicted %{x:.1%}<br>Actual rate %{y:.1%}<br>n = %{customdata:,}<extra></extra>"))
-        style(fig, "6 · Calibration: predicted vs actual diabetes rate", xtitle="Average predicted probability",
+        style(fig, "Calibration", xtitle="Average predicted probability",
               ytitle="Actual diabetes rate", pct_y=True)
         fig.update_xaxes(tickformat=".0%", showgrid=True, gridcolor=GRID)
         show(fig)
-        st.caption("The points sit on the diagonal, so the probabilities can be read at face value: "
-                   "a predicted 30% means roughly 30 in 100 such people have diabetes.")
 
 # ================================================================= TAB 2: lifestyle & risk
 with tabs[1]:
-    st.subheader("Diabetes rate and predicted risk across smoking, tobacco & alcohol behaviours")
     feat = st.selectbox("Behaviour", list(LIFESTYLE), format_func=lambda f: f"{CATEGORY_GROUP[f]} — {LIFESTYLE[f]}")
     col = feat + "_bin" if feat in NUMERIC else feat
 
@@ -394,7 +365,7 @@ with tabs[1]:
     with c1:
         fig = go.Figure()
         for key, name, color in [("actual", "Actual diabetes rate", BLUE),
-                                 ("pred", "Model's average predicted risk", ORANGE),
+                                 ("pred", "Avg predicted risk", ORANGE),
                                  ("flagged", f"Flagged at threshold {threshold:.2f}", AQUA)]:
             fig.add_trace(go.Bar(x=g[col], y=g[key], name=name,
                                  marker=dict(color=color, cornerradius=4),
@@ -404,19 +375,9 @@ with tabs[1]:
         fig.add_hline(y=y.mean(), line=dict(color=INK, width=1, dash="dot"),
                       annotation_text=f"overall {y.mean():.1%}", annotation_position="top left",
                       annotation_font=dict(size=11, color=INK))
-        style(fig, f"7 · {LIFESTYLE[feat]}: actual vs predicted", height=420, xtitle=LIFESTYLE[feat], pct_y=True)
+        style(fig, f"{LIFESTYLE[feat]}: observed vs. predicted", height=420, xtitle=LIFESTYLE[feat], pct_y=True)
         show(fig)
     with c2:
-        top, low = g.loc[g["actual"].idxmax()], g.loc[g["actual"].idxmin()]
-        st.markdown("**What the chart shows**")
-        st.markdown(
-            f"- Highest actual rate: **{top[col]}** at **{top['actual']:.1%}** (average age {top['age']:.0f}).\n"
-            f"- Lowest actual rate: **{low[col]}** at **{low['actual']:.1%}** (average age {low['age']:.0f}).\n"
-            f"- Blue and orange bars are close in every group, so the model reproduces the real pattern well "
-            f"(largest gap: {(g['actual'] - g['pred']).abs().max():.1%}).")
-        st.info("**Watch for age.** Groups with low diabetes rates (current e-cigarette users, drinkers) "
-                "are also **younger**, and age is the model's strongest predictor. The chart below shows whether "
-                "the gap holds within the same age group.", icon="⚠️")
         st.dataframe(g.rename(columns={col: LIFESTYLE[feat], "n": "Respondents", "actual": "Actual rate",
                                        "pred": "Avg predicted", "flagged": "Flagged", "age": "Avg age"}),
                      hide_index=True, width="stretch",
@@ -438,12 +399,11 @@ with tabs[1]:
                                      marker=dict(size=9, symbol=SYMBOLS[i % len(SYMBOLS)]),
                                      customdata=s["size"],
                                      hovertemplate=f"<b>{cat}</b>" + "<br>Age %{x}: %{y:.1%}<br>n = %{customdata:,}<extra></extra>"))
-        style(fig, f"8 · {LIFESTYLE[feat]} within each age group", height=420, xtitle="Age group",
+        style(fig, f"{LIFESTYLE[feat]} by age group", height=420, xtitle="Age group",
               ytitle=measure, pct_y=True)
         fig.update_layout(legend=dict(orientation="h", y=-0.25, x=0, xanchor="left", yanchor="top"))
         show(fig)
-        st.caption("If the lines stay apart within each age group, the behaviour matters beyond age. "
-                   "If they bunch together, most of the raw difference came from age. Groups under 30 people are hidden.")
+        st.caption("Groups with fewer than 30 respondents are hidden.")
 
     with c4:
         cats = [f for f in LIFESTYLE if f not in NUMERIC] + [f + "_bin" for f in NUMERIC]
@@ -466,16 +426,14 @@ with tabs[1]:
                 z=piv.to_numpy(), x=cols_o, y=rows_o, text=txt, texttemplate="%{text}", colorscale=SEQ_BLUE,
                 customdata=npiv.to_numpy(), xgap=2, ygap=2, colorbar=dict(title="", tickformat=".0%", thickness=12),
                 hovertemplate="%{y} × %{x}<br>Avg predicted risk %{z:.1%}<br>n = %{customdata:,}<extra></extra>"))
-            style(fig, "9 · Average predicted risk for combined behaviours", height=420, legend=False,
+            style(fig, "Avg predicted risk by behaviour pair", height=420, legend=False,
                   xtitle=label[hx], ytitle=label[hy])
             fig.update_yaxes(autorange="reversed", showgrid=False)
             show(fig)
-            st.caption("Each cell is the model's average predicted probability for people with both behaviours. "
-                       "Cells with fewer than 30 people are left blank.")
+            st.caption("Cells with fewer than 30 respondents are left blank.")
 
 # ================================================================= TAB 3: explainability
 with tabs[2]:
-    st.subheader("Which features drive the model, and what is the effect of each behaviour on its own?")
     c1, c2 = st.columns([2, 3])
     with c1:
         imp = importance.sort_values("importance_mean")
@@ -487,18 +445,13 @@ with tabs[2]:
                                  marker=dict(color=color, cornerradius=4),
                                  error_x=dict(type="data", array=sub["importance_std"], color=AXIS, thickness=1),
                                  hovertemplate="<b>%{y}</b><br>AUC drop when shuffled: %{x:.4f}<extra></extra>"))
-        style(fig, "10 · Permutation importance (all 22 model features)", height=620,
+        style(fig, "Feature importance (permutation)", height=620,
               xtitle="AUC drop when shuffled")
         fig.update_layout(legend=dict(orientation="h", y=-0.08, x=0, xanchor="left", yanchor="top"),
                           margin=dict(t=45))
         fig.update_yaxes(categoryorder="array", categoryarray=imp["feature"].tolist(), showgrid=False)
         fig.update_xaxes(showgrid=True, gridcolor=GRID)
         show(fig)
-        life_share = importance.loc[importance["feature"].isin(LIFESTYLE), "importance_mean"].clip(lower=0).sum() / \
-                     importance["importance_mean"].clip(lower=0).sum()
-        st.caption(f"Age, general health, BMI and routine check-ups dominate. The nine lifestyle features together "
-                   f"account for about **{life_share:.0%}** of the total importance. **Drinking days per month** "
-                   f"is the strongest of them.")
 
     with c2:
         pfeat = st.selectbox("Behaviour to explain", list(LIFESTYLE), index=5,
@@ -512,50 +465,34 @@ with tabs[2]:
             raw["g"] = grid[np.abs(raw[pfeat].to_numpy()[:, None] - grid[None, :]).argmin(axis=1)]
             raw = raw.groupby("g").agg(actual=("target", "mean"), n=("target", "size")).reset_index()
             raw = raw[raw["n"] >= 50]
-            fig.add_trace(go.Scatter(x=raw["g"], y=raw["actual"], mode="lines+markers", name="Raw diabetes rate (not adjusted)",
+            fig.add_trace(go.Scatter(x=raw["g"], y=raw["actual"], mode="lines+markers", name="Observed rate",
                                      line=dict(color=BLUE, width=2, dash="dash"), marker=dict(size=8, symbol="square"),
                                      customdata=raw["n"],
                                      hovertemplate="%{x}: %{y:.1%}<br>n = %{customdata:,}<extra>raw rate</extra>"))
             fig.add_trace(go.Scatter(x=d["value_num"], y=d["avg_pred_prob"], mode="lines+markers",
-                                     name="Model effect, everything else held fixed", line=dict(color=ORANGE, width=2.5),
+                                     name="Partial dependence", line=dict(color=ORANGE, width=2.5),
                                      marker=dict(size=9, symbol="circle"), hovertemplate="%{x}: %{y:.1%}<extra>model effect</extra>"))
         else:
             d = d.set_index("value").loc[ordered(pfeat, d["value"])].reset_index()
             raw = df_all.groupby(pfeat)["target"].mean().reindex(d["value"])
-            fig.add_trace(go.Bar(x=d["value"], y=raw.values, name="Raw diabetes rate (not adjusted)",
+            fig.add_trace(go.Bar(x=d["value"], y=raw.values, name="Observed rate",
                                  marker=dict(color=BLUE, cornerradius=4),
                                  hovertemplate="%{x}: %{y:.1%}<extra>raw rate</extra>"))
-            fig.add_trace(go.Bar(x=d["value"], y=d["avg_pred_prob"], name="Model effect, everything else held fixed",
+            fig.add_trace(go.Bar(x=d["value"], y=d["avg_pred_prob"], name="Partial dependence",
                                  marker=dict(color=ORANGE, cornerradius=4),
                                  hovertemplate="%{x}: %{y:.1%}<extra>model effect</extra>"))
         fig.add_hline(y=avg_pred, line=dict(color=INK, width=1, dash="dot"),
                       annotation_text=f"average {avg_pred:.1%}", annotation_position="top left",
                       annotation_font=dict(size=11, color=INK))
-        style(fig, f"11 · {LIFESTYLE[pfeat]}: raw rate vs. partial dependence", height=460,
+        style(fig, f"Partial dependence: {LIFESTYLE[pfeat]}", height=460,
               xtitle=LIFESTYLE[pfeat], ytitle="Diabetes rate / predicted probability", pct_y=True)
         show(fig)
-        spread = d["avg_pred_prob"].max() - d["avg_pred_prob"].min()
-        st.markdown(
-            f"**How to read this.** The **blue** series is the plain diabetes rate in each group. The **orange** "
-            f"series is a *partial dependence* curve: we set every respondent to that value, keep their other 21 "
-            f"answers (age, BMI, health…) unchanged, and average the model's predictions. Its spread "
-            f"(**{spread:.1%}** points here) is the effect the model gives this behaviour **on its own**.")
-        st.info(
-            "**Key insights**\n"
-            "- **Pack-years** has the clearest harmful effect: predicted risk rises from about 14% at 0 to about "
-            "18% at 80 pack-years.\n"
-            "- **Alcohol** looks *protective* (more drinking days, lower risk). This is most likely reverse causation "
-            "(people diagnosed with diabetes are told to cut down on alcohol) and a healthy-drinker effect, "
-            "not a benefit of drinking.\n"
-            "- **E-cigarette users** have a low raw rate only because they are much younger (average age ~38). "
-            "The orange bars are flat, so vaping itself barely moves the prediction.\n"
-            "- **Former smokers** have the highest raw rate, again because of age (average ~61), not smoking.", icon="💡")
 
     st.divider()
-    s1, s2 = st.columns([3, 2])
+    s1 = st.container()
     with s1:
-        which = st.radio("Features shown", ["Top 12 features", "The 9 smoking / tobacco / alcohol features"],
-                         horizontal=True, key="shap_which")
+        which = st.radio("Features shown", ["Top 12 features", "Lifestyle features"],
+                         horizontal=True, key="shap_which", label_visibility="collapsed")
         mean_abs = pd.Series({f: shap_df[f"shap__{f}"].abs().mean() for f in ENC_NAMES}).sort_values(ascending=False)
         feats = list(mean_abs.index[:12]) if which.startswith("Top") else [f for f in mean_abs.index if f in LIFESTYLE]
         feats = feats[::-1]  # most important at the top
@@ -589,30 +526,15 @@ with tabs[2]:
                                                                            thickness=10, len=0.6)),
                                    text=hov, hovertemplate="%{text}<br>SHAP %{x:+.2f}<extra></extra>"))
         fig.add_vline(x=0, line=dict(color=AXIS, width=1))
-        style(fig, "12 · SHAP summary: how each answer pushes individual predictions",
-              height=max(380, 34 * len(feats) + 120), xtitle="SHAP value (effect on the model's log-odds; > 0 raises risk)")
+        style(fig, "SHAP summary",
+              height=max(380, 34 * len(feats) + 120), xtitle="SHAP value (log-odds)")
         fig.update_yaxes(tickvals=list(range(len(feats))), ticktext=feats, showgrid=False, zeroline=False)
         fig.update_xaxes(showgrid=True, gridcolor=GRID)
         show(fig)
-    with s2:
-        st.markdown("**How to read the SHAP summary**")
-        st.markdown(
-            "- Each dot is **one test respondent** (2,000 sampled). Rows are features, most important at the top.\n"
-            "- **Left/right** = how much that person's answer pushed *their* prediction down (left) or up (right). "
-            "SHAP values add up exactly to the model's prediction for that person.\n"
-            "- **Colour** = the answer: blue = low / first option, red = high / last option "
-            "(e.g. age young → old, general health *Excellent* → *Poor*). Grey = answers with no natural order.\n"
-            "- Unlike permutation importance (chart 10), SHAP shows the **direction** of the effect for every person.")
-        st.info("**What it shows:** older age, higher BMI and *Fair/Poor* self-rated health (red) sit to the right "
-                "(raise risk). A check-up **within the past year** also raises the prediction: diagnosed people see "
-                "doctors more often, so it reflects detection, not a cause. For the 9 lifestyle features most dots "
-                "stay near 0. More pack-years (red) push risk up a little, while more drinking days (red) push it "
-                "*down*, the reverse-causation pattern again.", icon="💡")
 
 # ================================================================= TAB 4: simulator
 with tabs[3]:
-    st.subheader("Risk simulator: change one person's habits and see the model's prediction")
-    st.caption("Educational illustration of the model only. **Not a medical tool or diagnosis.**")
+    st.caption("For illustration only. Not a medical diagnosis.")
 
     base_cat = df_all[FEATURES].select_dtypes(exclude="number").mode().iloc[0]
     base_num = df_all[FEATURES].select_dtypes("number").median()
@@ -640,7 +562,7 @@ with tabs[3]:
         if not drinks_ok:
             days, dpw, binge, heavy = 0, 0.0, 0, "No"
 
-        with st.expander("Other profile details (the model needs all 22 features)", expanded=False):
+        with st.expander("Other profile details", expanded=False):
             e1, e2 = st.columns(2)
             age = e1.slider("Age", 18, 80, int(base_num["age"]))
             bmi = e2.number_input("BMI", 12.0, 80.0, float(base_num["bmi"]), 0.5)
@@ -710,16 +632,12 @@ with tabs[3]:
             increasing=dict(marker=dict(color=RED)), decreasing=dict(marker=dict(color=BLUE)),
             totals=dict(marker=dict(color=INK2)), connector=dict(line=dict(color=AXIS, width=1)),
             hovertemplate="%{y}<br>%{text}<br>%{customdata}<extra></extra>"))
-        style(fig, "13 · SHAP waterfall: why the model gives this person this risk", height=420, legend=False,
+        style(fig, "Risk breakdown (SHAP)", height=420, legend=False,
               xtitle="Predicted probability of diabetes")
         fig.update_xaxes(tickformat=".0%", showgrid=True, gridcolor=GRID,
                          range=[0, max(prob, start_p, max(np.cumsum([start_p] + deltas))) * 1.35])
         fig.update_yaxes(autorange="reversed", showgrid=False)
         show(fig)
-        st.caption(f"Starts at the model's baseline ({start_p:.1%}, the average score in log-odds) and adds each "
-                   f"answer's SHAP contribution: red bars raise the risk, blue bars lower it, ending at this person's "
-                   f"{prob:.1%}. The 8 biggest contributions are shown; the rest are summed. Percentage steps depend "
-                   f"slightly on order; the log-odds values in the tooltip are exact.")
 
         diffs = probs[1:] - prob
         names = list(scenarios)[1:]
@@ -730,14 +648,11 @@ with tabs[3]:
             hovertemplate="<b>%{y}</b><br>Change: %{x:+.1%}<extra></extra>"))
         fig.add_vline(x=0, line=dict(color=AXIS, width=1))
         lim = max(0.01, np.abs(diffs).max()) * 2.0
-        style(fig, "14 · What if this person changed their habits?", height=300, legend=False,
+        style(fig, "What-if scenarios", height=300, legend=False,
               xtitle="Change in predicted probability (percentage points)")
         fig.update_xaxes(range=[-lim, lim], tickformat="+.0%", showgrid=True, gridcolor=GRID)
         fig.update_yaxes(autorange="reversed", showgrid=False)
         show(fig)
-        st.caption("Red = risk goes up, blue = risk goes down. If removing alcohol *raises* the prediction, that is "
-                   "the model repeating a pattern in the survey (non-drinkers report more diabetes, likely because "
-                   "diagnosed people cut back). It is an association, not a reason to drink.")
 
         ages = np.arange(20, 81, 5)
         Xa = pd.DataFrame([{**profile, "age": float(a)} for a in ages] +
@@ -753,46 +668,25 @@ with tabs[3]:
         fig.add_trace(go.Scatter(x=[age], y=[prob], mode="markers", name="This person now",
                                  marker=dict(color=INK, size=11, symbol="diamond", line=dict(color="white", width=2)),
                                  hovertemplate="Age %{x}: %{y:.1%}<extra>now</extra>"))
-        style(fig, "15 · Same person at different ages", height=320, xtitle="Age", ytitle="Predicted probability",
+        style(fig, "Predicted risk by age", height=320, xtitle="Age", ytitle="Predicted probability",
               pct_y=True)
         show(fig)
-        st.caption("Compare the gap between the two lines (the effect of the habits) with how much each line rises "
-                   "with age. For most profiles age and general health move the prediction far more than "
-                   "smoking or drinking.")
 
 # ================================================================= TAB 5: about
 with tabs[4]:
     a, b = st.columns(2)
     with a:
         st.markdown("""
-#### Project question
-Can survey answers about health, demographics and **lifestyle** predict whether someone has **diabetes**?
-In particular, how much do **smoking, tobacco and alcohol** habits add?
-
 #### Data
-- **CDC Behavioral Risk Factor Surveillance System (BRFSS) 2024**: **456,587** respondents after cleaning, 30 columns.
-- Target: `diabetes_status = Yes` (14.4%) vs. *No diabetes / pre-diabetes* (85.6%).
-- 7 redundant columns removed (e.g. `weight_pounds`, 0.84 correlated with BMI). **22 features** go into the model.
-- Stratified split: 64% train / 16% validation / **20% test (91,318 rows, used for every chart here)**.
+- CDC BRFSS 2024 · 456,587 respondents · 22 model features
+- Target: diabetes (14.4%) vs. no diabetes / pre-diabetes
+- Split: 64% train · 16% validation · 20% test (91,318 respondents, shown in this dashboard)
 
 #### Model
-- Six models compared: Logistic Regression, Decision Tree, Random Forest, **HistGradientBoosting**, KNN and Naive Bayes.
-- HGB tuned with a 5-fold randomized search (learning rate 0.03, 500 iterations, max depth 5, 31 leaves).
-- Retrained on train + validation. **Test AUC 0.817.**
-- Two thresholds chosen on validation: **0.24** (best F1, for screening) and **0.51** (best accuracy).
+- HistGradientBoosting, best of six models, tuned with 5-fold randomized search
+- Test AUC 0.817 · thresholds 0.24 (best F1) and 0.51 (best accuracy)
 """)
     with b:
-        st.markdown("**The nine features this dashboard focuses on**")
+        st.markdown("#### Lifestyle features")
         st.dataframe(pd.DataFrame({"Category": [CATEGORY_GROUP[f] for f in LIFESTYLE], "Feature": list(LIFESTYLE),
                                    "Description": list(LIFESTYLE.values())}), hide_index=True, width="stretch")
-        st.markdown("""
-**Main takeaways**
-1. The model ranks risk well (AUC 0.82), but at the default 0.5 threshold it misses ~90% of diabetics.
-   Moving the threshold to **0.24** catches ~59% of them, at the cost of more false alarms.
-2. Predictions are well **calibrated**, so they can be used as real risk estimates.
-3. **Age, general health, BMI and check-up history** drive the predictions. Smoking, tobacco and alcohol add little on top.
-4. Raw differences between lifestyle groups are mostly explained by **age** (young vapers, older former smokers).
-   Alcohol's apparent "protective" effect is most likely reverse causation.
-5. **Decision:** screening programmes should focus on age, BMI and self-rated health. Lifestyle answers
-   are useful context but are not strong risk flags on their own.
-""")
