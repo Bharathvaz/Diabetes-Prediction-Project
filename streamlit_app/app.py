@@ -4,6 +4,8 @@ Smoking, tobacco & alcohol behaviours vs. diabetes: what the ML model (tuned His
 
 Run:  streamlit run app.py      (after running prepare_data.py once)
 """
+# Libraries: pandas/numpy for data, plotly for charts, streamlit for the web app,
+# joblib to load the saved model and sklearn.metrics for ROC/PR curves and AUC.
 from pathlib import Path
 
 import joblib
@@ -13,12 +15,15 @@ import plotly.graph_objects as go
 import streamlit as st
 from sklearn.metrics import average_precision_score, precision_recall_curve, roc_auc_score, roc_curve
 
+# Folder paths, built relative to this file so the app runs from anywhere.
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
 
+# Browser-tab title, icon and wide layout (must be the first Streamlit call).
 st.set_page_config(page_title="Diabetes Risk & Lifestyle | Group 5", page_icon="🩺", layout="wide")
 
 # ---------------------------------------------------------------- palette & chart style
+# Colour palette, line styles and markers shared by all charts.
 BLUE, ORANGE, AQUA, YELLOW, MAGENTA, GREEN, VIOLET, RED = (
     "#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647")
 SERIES = [BLUE, ORANGE, AQUA, YELLOW, MAGENTA, GREEN, VIOLET, RED]
@@ -29,6 +34,8 @@ SYMBOLS = ["circle", "square", "diamond", "triangle-up", "x", "star"]
 FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif'
 
 
+# Applies one consistent look (title, font, margins, legend, gridlines) to any Plotly chart.
+# pct_y=True shows the y-axis as percentages.
 def style(fig, title=None, height=380, legend=True, xtitle=None, ytitle=None, pct_y=False):
     fig.update_layout(
         title=dict(text=title, font=dict(size=15, color=INK), x=0, xanchor="left",
@@ -45,11 +52,13 @@ def style(fig, title=None, height=380, legend=True, xtitle=None, ytitle=None, pc
     return fig
 
 
+# Draws a Plotly chart at full width without the Plotly logo.
 def show(fig):
     st.plotly_chart(fig, width="stretch", config={"displaylogo": False})
 
 
 # ---------------------------------------------------------------- feature metadata
+# The nine smoking/tobacco/alcohol features studied, with readable labels for the UI.
 LIFESTYLE = {
     "smoking_status": "Smoking status",
     "smokeless_tobacco_use": "Smokeless tobacco use",
@@ -61,6 +70,7 @@ LIFESTYLE = {
     "binge_drinking_occasions": "Binge-drinking occasions (past 30 days)",
     "heavy_alcohol_use": "Heavy alcohol use",
 }
+# Short group name for each lifestyle feature, shown in dropdowns and the About tab.
 CATEGORY_GROUP = {
     "smoking_status": "Smoking", "pack_years": "Smoking intensity",
     "smokeless_tobacco_use": "Tobacco", "e_cigarette_use": "E-cigarettes",
@@ -68,7 +78,9 @@ CATEGORY_GROUP = {
     "alcohol_drinks_per_week": "Alcohol quantity", "binge_drinking_occasions": "Binge drinking",
     "heavy_alcohol_use": "Heavy drinking",
 }
+# Lifestyle features that are numbers; these get grouped into bins for charts.
 NUMERIC = ["pack_years", "alcohol_days_per_month", "alcohol_drinks_per_week", "binge_drinking_occasions"]
+# Logical order of answers for each categorical feature, so charts don't sort alphabetically.
 ORDER = {
     "smoking_status": ["Never smoker", "Former smoker", "Current smoker - some days",
                        "Current smoker - every day", "Unknown"],
@@ -77,16 +89,20 @@ ORDER = {
     "alcohol_use_past_30_days": ["No", "Yes", "Unknown"],
     "heavy_alcohol_use": ["No", "Yes", "Unknown"],
 }
+# Bin edges and labels for the numeric features (the -0.01 edge gives 0 its own bin).
 BINS = {  # (edges, labels) used to group the numeric features for comparison charts
     "pack_years": ([-0.01, 0, 10, 20, 40, np.inf], ["0", "0-10", "10-20", "20-40", "40+"]),
     "alcohol_days_per_month": ([-0.01, 0, 4, 9, 19, 30], ["0", "1-4", "5-9", "10-19", "20-30"]),
     "alcohol_drinks_per_week": ([-0.01, 0, 1, 7, 14, np.inf], ["0", "<1", "1-7", "7-14", "14+"]),
     "binge_drinking_occasions": ([-0.01, 0, 1, 4, np.inf], ["0", "1", "2-4", "5+"]),
 }
+# Age bands used by the age filter and age-group charts.
 AGE_BINS, AGE_LABELS = [17, 34, 49, 64, 200], ["18-34", "35-49", "50-64", "65+"]
 
 
 # ---------------------------------------------------------------- data
+# Loads the test-set predictions and the summary tables made by prepare_data.py, and adds
+# age-group and binned columns. Cached so it only runs once.
 @st.cache_data
 def load_data():
     df = pd.read_parquet(DATA / "test_predictions.parquet")
@@ -100,27 +116,32 @@ def load_data():
             pd.read_csv(DATA / "thresholds.csv").iloc[0])
 
 
+# Loads the saved model pipeline and its feature list (cached, loaded once).
 @st.cache_resource
 def load_model():
     return joblib.load(HERE / "models" / "hgb_diabetes_final.joblib")
 
 
+# Loads precomputed SHAP values and the SHAP base value for the summary plot.
 @st.cache_data
 def load_shap():
     return (pd.read_parquet(DATA / "shap_values.parquet"),
             float(pd.read_csv(DATA / "shap_base.csv")["base_value"].iloc[0]))
 
 
+# Builds a SHAP explainer so the simulator can explain a single new profile.
 @st.cache_resource
 def load_explainer(_model):
     import shap  # imported lazily: only the simulator's live explanation needs it
     return shap.TreeExplainer(_model.named_steps["clf"])
 
 
+# Load all data and the model once when the app starts.
 df_all, comparison, importance, pdp, thr = load_data()
 bundle = load_model()
 model, FEATURES = bundle["model"], bundle["features"]
 shap_df, SHAP_BASE = load_shap()
+# Feature names after encoding, with prefixes removed so they match the SHAP columns.
 ENC_NAMES = [n.split("__", 1)[1] for n in model.named_steps["prep"].get_feature_names_out()]
 # Answer order used to colour the SHAP summary (first answer = "low", last = "high").
 # Features without a natural order are drawn in grey.
@@ -129,9 +150,11 @@ VALUE_ORDER = {**{k: [v for v in vals if v != "Unknown"] for k, vals in ORDER.it
                "routine_checkup": ["Within the past year", "Within the past two years", "Within the past five years",
                                    "Five or more years ago", "Never"],
                "physical_activity": ["Yes", "No"], "stroke_history": ["No", "Yes"]}
+# The two tuned thresholds: best F1 (slider default) and best accuracy.
 THR_F1, THR_ACC = float(thr["threshold_best_f1"]), float(thr["threshold_best_accuracy"])
 
 
+# Counts TP, FP, FN, TN when everyone with probability >= t is flagged as diabetic.
 def confusion(y, p, t):
     pred = p >= t
     tp = int((pred & (y == 1)).sum()); fp = int((pred & (y == 0)).sum())
@@ -139,6 +162,7 @@ def confusion(y, p, t):
     return tp, fp, fn, tn
 
 
+# Turns the confusion counts into accuracy, precision, recall, specificity and F1.
 def metrics(y, p, t):
     tp, fp, fn, tn = confusion(y, p, t)
     n = tp + fp + fn + tn
@@ -150,6 +174,7 @@ def metrics(y, p, t):
                 tp=tp, fp=fp, fn=fn, tn=tn)
 
 
+# Puts a feature's values in logical order, keeping only values present in the data.
 def ordered(feature, values):
     if feature in ORDER:
         return [v for v in ORDER[feature] if v in set(values)]
@@ -158,11 +183,13 @@ def ordered(feature, values):
     return sorted(values)
 
 
+# Formats a fraction as a percentage string, e.g. 0.123 -> '12.3%'.
 def pct(x, d=1):
     return f"{x:.{d}%}"
 
 
 # ---------------------------------------------------------------- sidebar
+# Sidebar: decision-threshold slider plus gender, age and health filters.
 with st.sidebar:
     st.markdown("### Controls")
     threshold = st.slider("Decision threshold", 0.05, 0.80, THR_F1, 0.01,
@@ -175,6 +202,7 @@ with st.sidebar:
     f_health = st.multiselect("General health", ["Excellent", "Very good", "Good", "Fair", "Poor"],
                               placeholder="All")
 
+# Apply the filters; df is the filtered data, df_all stays unfiltered.
 df = df_all
 if f_gender:
     df = df[df["gender"].isin(f_gender)]
@@ -185,18 +213,22 @@ if f_health:
 with st.sidebar:
     st.caption(f"{len(df):,} of {len(df_all):,} test-set respondents")
 
+# Stop if the filters leave too few people or only one class to compute metrics.
 if len(df) < 200 or df["target"].nunique() < 2:
     st.warning("The filters leave too few respondents (or only one class). Widen the filters in the sidebar.")
     st.stop()
 
+# True labels, predicted probabilities, metrics and AUC for the filtered data.
 y, p = df["target"].to_numpy(), df["prob_final"].to_numpy()
 m = metrics(y, p, threshold)
 auc = roc_auc_score(y, p)
 
 # ---------------------------------------------------------------- header
+# Page title and data source line.
 st.title("Diabetes Risk & Lifestyle")
 st.caption("CDC BRFSS 2024 · held-out test set · HistGradientBoosting model")
 
+# Five headline KPIs; accuracy is compared with always predicting 'no diabetes'.
 k = st.columns(5)
 k[0].metric("Test AUC", f"{auc:.3f}", help="Area under the ROC curve: how well the model ranks diabetics above non-diabetics (0.5 = random, 1 = perfect).")
 k[1].metric("Actual diabetes rate", pct(y.mean()), help="Share of the filtered test respondents who report diabetes.")
@@ -205,13 +237,16 @@ k[3].metric("Precision", pct(m["precision"]), help="Of the people the model flag
 k[4].metric("Accuracy", pct(m["accuracy"]), delta=f"{m['accuracy'] - (1 - y.mean()):+.1%} vs always 'No'",
             delta_color="off", help="Compared with a baseline that always predicts 'no diabetes'.")
 
+# The five dashboard tabs.
 tabs = st.tabs(["📊 Model performance", "🚬 Lifestyle & risk", "🔍 Explainability", "🧮 Risk simulator", "ℹ️ About"])
 
 # ================================================================= TAB 1: performance
+# TAB 1: how well the model performs, using the filtered test data and current threshold.
 with tabs[0]:
     c1, c2 = st.columns(2)
 
     # 1. Model comparison
+        # Dot plot of validation AUC for each model, with the chosen model highlighted.
     with c1:
         comp = comparison[comparison["Model"] != "Baseline (always 'No')"].sort_values("Val AUC")
         is_best = comp["Model"] == "HistGradientBoosting"
@@ -231,6 +266,7 @@ with tabs[0]:
 
     # 2. ROC curve / precision-recall curve
     with c2:
+        # ROC or precision-recall curve, with a marker showing where the current threshold sits.
         curve = st.radio("Curve", ["ROC curve", "Precision-recall curve"], horizontal=True, key="curve_type",
                          label_visibility="collapsed")
         fig = go.Figure()
@@ -280,6 +316,7 @@ with tabs[0]:
     c3, c4 = st.columns(2)
     # 3. Confusion matrix
     with c3:
+        # Actual vs. predicted counts at the current threshold, coloured by row percentage.
         z = np.array([[m["tn"], m["fp"]], [m["fn"], m["tp"]]])
         row_tot = z.sum(axis=1, keepdims=True)
         text = [[f"<b>{z[i, j]:,}</b><br>{z[i, j] / row_tot[i, 0]:.0%} of row" for j in range(2)] for i in range(2)]
@@ -294,6 +331,7 @@ with tabs[0]:
 
     # 4. Metrics vs threshold
     with c4:
+        # How recall, precision, F1 and accuracy change as the threshold moves.
         ts = np.round(np.arange(0.05, 0.71, 0.01), 2)
         rows = [metrics(y, p, t) for t in ts]
         fig = go.Figure()
@@ -316,6 +354,7 @@ with tabs[0]:
     c5, c6 = st.columns(2)
     # 5. Probability distribution
     with c5:
+        # Distribution of predicted probabilities for diabetics vs. non-diabetics.
         fig = go.Figure()
         edges = np.arange(0, 1.0001, 0.02)
         mids = (edges[:-1] + edges[1:]) / 2
@@ -336,6 +375,7 @@ with tabs[0]:
 
     # 6. Calibration
     with c6:
+        # Compares predicted risk with the actual diabetes rate across 10 risk groups.
         cal = pd.DataFrame({"p": p, "y": y})
         cal["bin"] = pd.qcut(cal["p"], 10, duplicates="drop")
         cal = cal.groupby("bin", observed=True).agg(pred=("p", "mean"), actual=("y", "mean"), n=("y", "size")).reset_index()
@@ -354,13 +394,16 @@ with tabs[0]:
 
 # ================================================================= TAB 2: lifestyle & risk
 with tabs[1]:
+    # TAB 2: how each smoking/tobacco/alcohol behaviour relates to diabetes. Pick a behaviour first.
     feat = st.selectbox("Behaviour", list(LIFESTYLE), format_func=lambda f: f"{CATEGORY_GROUP[f]} — {LIFESTYLE[f]}")
     col = feat + "_bin" if feat in NUMERIC else feat
 
+    # Per answer group: count, actual rate, average predicted risk, share flagged and average age.
     g = df.groupby(col).agg(n=("target", "size"), actual=("target", "mean"), pred=("prob_final", "mean"),
                             flagged=("prob_final", lambda s: (s >= threshold).mean()), age=("age", "mean")).reset_index()
     g = g.set_index(col).loc[ordered(feat, g[col])].reset_index()
 
+    # Bar chart of actual vs. predicted vs. flagged per group, plus the same numbers as a table.
     c1, c2 = st.columns([3, 2])
     with c1:
         fig = go.Figure()
@@ -386,6 +429,7 @@ with tabs[1]:
                                     "Flagged": st.column_config.NumberColumn(format="percent"),
                                     "Avg age": st.column_config.NumberColumn(format="%.0f")})
 
+    # Rates for each behaviour group within each age band, to see whether gaps hold up across ages.
     c3, c4 = st.columns(2)
     with c3:
         measure = st.radio("Measure", ["Actual diabetes rate", "Average predicted risk"], horizontal=True, key="age_measure")
@@ -406,6 +450,7 @@ with tabs[1]:
         st.caption("Groups with fewer than 30 respondents are hidden.")
 
     with c4:
+        # Heatmap of average predicted risk for every combination of two chosen behaviours.
         cats = [f for f in LIFESTYLE if f not in NUMERIC] + [f + "_bin" for f in NUMERIC]
         label = {**{f: LIFESTYLE[f] for f in LIFESTYLE}, **{f + "_bin": LIFESTYLE[f] for f in NUMERIC}}
         r1, r2 = st.columns(2)
@@ -434,8 +479,10 @@ with tabs[1]:
 
 # ================================================================= TAB 3: explainability
 with tabs[2]:
+    # TAB 3: what drives the model's predictions.
     c1, c2 = st.columns([2, 3])
     with c1:
+        # Permutation importance: how much AUC drops when each feature is shuffled.
         imp = importance.sort_values("importance_mean")
         is_life = imp["feature"].isin(LIFESTYLE)
         fig = go.Figure()
@@ -454,6 +501,8 @@ with tabs[2]:
         show(fig)
 
     with c2:
+        # Partial dependence: the model's average prediction at each value of the chosen feature,
+        # shown next to the raw observed diabetes rate.
         pfeat = st.selectbox("Behaviour to explain", list(LIFESTYLE), index=5,
                              format_func=lambda f: f"{CATEGORY_GROUP[f]} — {LIFESTYLE[f]}", key="pdp_feat")
         d = pdp[pdp["feature"] == pfeat].copy()
@@ -488,6 +537,8 @@ with tabs[2]:
               xtitle=LIFESTYLE[pfeat], ytitle="Diabetes rate / predicted probability", pct_y=True)
         show(fig)
 
+    # SHAP summary plot: each dot is one person, showing how much a feature pushed their prediction
+    # up or down; colour shows their answer.
     st.divider()
     s1 = st.container()
     with s1:
@@ -534,11 +585,14 @@ with tabs[2]:
 
 # ================================================================= TAB 4: simulator
 with tabs[3]:
+    # TAB 4: enter a profile to see its predicted risk and how changing habits would affect it.
     st.caption("For illustration only. Not a medical diagnosis.")
 
+    # Default inputs: the most common answer or median value from the data.
     base_cat = df_all[FEATURES].select_dtypes(exclude="number").mode().iloc[0]
     base_num = df_all[FEATURES].select_dtypes("number").median()
 
+    # Input widgets; options that don't apply (e.g. pack-years for never smokers) are disabled and set to 0.
     left, right = st.columns([2, 3])
     with left:
         st.markdown("**Smoking & tobacco**")
@@ -580,15 +634,18 @@ with tabs[3]:
                 opts = sorted(df_all[f].unique())
                 other[f] = st.selectbox(f.replace("_", " ").capitalize(), opts, index=opts.index(base_cat[f]))
 
+    # Combine all inputs into one record with the model's column names.
     profile = {"physical_activity": pa, "bmi": bmi, "smoking_status": smoking, "smokeless_tobacco_use": smokeless,
                "e_cigarette_use": ecig, "pack_years": pack, "alcohol_days_per_month": float(days),
                "binge_drinking_occasions": float(binge), "alcohol_use_past_30_days": alc,
                "alcohol_drinks_per_week": float(dpw), "heavy_alcohol_use": heavy, "gender": gender, "age": float(age),
                "general_health": ghealth, "poor_health_days": float(phd), "stroke_history": stroke,
                "routine_checkup": checkup, **other}
+    # The 'no exposure' value for each of the nine lifestyle features.
     NONE = {"smoking_status": "Never smoker", "pack_years": 0.0, "smokeless_tobacco_use": "Not at all",
             "e_cigarette_use": "Never used", "alcohol_use_past_30_days": "No", "alcohol_days_per_month": 0.0,
             "alcohol_drinks_per_week": 0.0, "binge_drinking_occasions": 0.0, "heavy_alcohol_use": "No"}
+    # The user's profile plus four what-if versions with certain habits removed.
     scenarios = {
         "Your profile": {},
         "Never smoked cigarettes": {k: NONE[k] for k in ["smoking_status", "pack_years"]},
@@ -597,10 +654,12 @@ with tabs[3]:
                                              "alcohol_drinks_per_week", "binge_drinking_occasions", "heavy_alcohol_use"]},
         "None of the nine behaviours": NONE,
     }
+    # Score all scenarios at once; probs[0] is the user's own profile.
     X = pd.DataFrame([{**profile, **chg} for chg in scenarios.values()])[FEATURES]
     probs = model.predict_proba(X)[:, 1]
     prob = probs[0]
 
+    # Results: predicted risk, decision and risk percentile, followed by three charts.
     with right:
         r1, r2, r3 = st.columns(3)
         r1.metric("Predicted risk", pct(prob), help="Model probability that this person has diabetes.")
@@ -610,6 +669,7 @@ with tabs[3]:
                   help="Share of test respondents with a lower predicted probability.")
 
         # SHAP waterfall for this one person (live, exact for the saved model)
+        # Shows how the top 8 features move this person's risk away from the average, in percentage points.
         explainer = load_explainer(model)
         Xp = model.named_steps["prep"].transform(X.iloc[[0]])
         sv_p = np.ravel(explainer.shap_values(Xp))
@@ -639,6 +699,7 @@ with tabs[3]:
         fig.update_yaxes(autorange="reversed", showgrid=False)
         show(fig)
 
+        # How much the predicted risk changes in each what-if scenario.
         diffs = probs[1:] - prob
         names = list(scenarios)[1:]
         fig = go.Figure(go.Bar(
@@ -654,6 +715,7 @@ with tabs[3]:
         fig.update_yaxes(autorange="reversed", showgrid=False)
         show(fig)
 
+        # Predicted risk across ages 20-80, with current habits vs. none of the nine behaviours.
         ages = np.arange(20, 81, 5)
         Xa = pd.DataFrame([{**profile, "age": float(a)} for a in ages] +
                           [{**profile, **NONE, "age": float(a)} for a in ages])[FEATURES]
@@ -674,6 +736,7 @@ with tabs[3]:
 
 # ================================================================= TAB 5: about
 with tabs[4]:
+    # TAB 5: summary of the data, model and lifestyle features.
     a, b = st.columns(2)
     with a:
         st.markdown("""
